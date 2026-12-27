@@ -1,3 +1,4 @@
+import { useStoreSettings } from '../../context/StoreSettingsContext';
 function Illustration({ type }) {
   return (
     <svg viewBox="0 0 64 64" fill="none" aria-hidden="true" focusable="false" className="h-[48px] w-[48px] shrink-0">
@@ -39,11 +40,11 @@ const benefits = [
   { type: 'quality', title: 'ضمان الجودة' },
 ];
 
-export default function OrderBenefits() {
+export default function OrderBenefits() { const settings=useStoreSettings()?.settings;
   return <ul dir="rtl" aria-label="مزايا الشراء" className="mt-3 grid grid-cols-3 gap-2 py-2">
     {benefits.map(({ type, title }) => <li key={type} className="flex min-w-0 flex-col items-center gap-2 text-center">
       <Illustration type={type}/>
-      <span className="text-[12px] leading-5 font-bold text-brand min-[400px]:text-[13px]">{title}</span>
+      <span className="text-[12px] leading-5 font-bold text-brand min-[400px]:text-[13px]">{type==='payment' && settings?.cod_enabled===false?'الدفع عند الاستلام متوقف':title}</span>
     </li>)}
   </ul>;
 }

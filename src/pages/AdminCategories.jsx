@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Check, Layers, LayoutGrid, Network, Plus, Search, Trash2, TriangleAlert } from 'lucide-react';
-import AdminLayout, { AdminDemoNotice } from '../components/admin/AdminLayout';
+import AdminLayout from '../components/admin/AdminLayout';
 import AdminModal from '../components/admin/AdminModal';
 import AdminPagination from '../components/admin/AdminPagination';
 import CategoryForm from '../components/admin/CategoryForm';
@@ -9,8 +9,8 @@ import CategoryImage from '../components/admin/CategoryImage';
 import CategoriesTable, { CategoryStatus } from '../components/admin/CategoriesTable';
 import { useAdminCatalog } from '../context/AdminCatalogContext';
 import { dashboardDemo } from '../data/admin/dashboardDemo';
-import { categoryLinks, categoryStatistics, CategoryValidationError, filterCategories } from '../utils/adminCategories';
-import { categoryPath, categoryProductCount, descendantCategoryIds } from '../utils/categoryTree';
+import { categoryStatistics, filterCategories } from '../utils/adminCategories';
+import { categoryPath, categoryProductCount } from '../utils/categoryTree';
 import { paginateOrders as paginateCategories } from '../utils/adminOrders';
 
 const initialFilters = { search: '', scope: 'roots', status: 'all' };
@@ -21,24 +21,21 @@ const cards = [
   { id: 'inactive', label: 'تصنيفات غير نشطة', Icon: Trash2, background: 'bg-[#fff0f2]', color: 'text-red-500', iconBackground: 'bg-red-100' },
 ];
 
-function DeleteCategoryForm({ category, categories, products, onConfirm, onCancel }) {
-  const [replacement, setReplacement] = useState(''), [error, setError] = useState('');
-  const links = categoryLinks(categories, products, category.id);
-  const requiresTransfer = links.products > 0 || links.children > 0;
-  const excluded = descendantCategoryIds(categories, category.id); excluded.add(category.id);
-  const options = categories.filter(item => !excluded.has(item.id));
-  function submit(event) {
-    event.preventDefault();
-    try { onConfirm(replacement || null); }
-    catch (failure) { setError(failure instanceof CategoryValidationError ? Object.values(failure.errors)[0] : 'تعذر حذف التصنيف. يرجى المحاولة مجدداً.'); }
+function DeleteCategoryForm({ category, onConfirm, onCancel }) {
+  const [error, setError] = useState(''), [saving, setSaving] = useState(false);
+  const linked = category.products_count > 0 || category.children_count > 0;
+  async function submit(event) {
+    event.preventDefault(); if (saving || linked) return; setSaving(true);
+    try { await onConfirm(); }
+    catch (failure) { setError(failure.errors ? Object.values(failure.errors)[0] : failure.message); }
+    finally { setSaving(false); }
   }
-  return <form onSubmit={submit} noValidate className="space-y-4">
+  return <form onSubmit={submit} className="space-y-4">
     <TriangleAlert size={32} className="text-red-500" aria-hidden="true" />
     <p className="break-words text-base font-bold leading-8">هل تريد حذف التصنيف «{category.name}»؟</p>
-    <p className="text-sm leading-7 text-slate-500">يُطبَّق الحذف على بيانات المعاينة فقط، دون التأثير على المتجر العام.</p>
-    {requiresTransfer && <><p className="rounded-xl bg-orange/10 p-3 text-sm leading-7 text-[#965000]">يرتبط به {links.products} منتج بشكل مباشر و{links.children} تصنيف فرعي. اختر تصنيفاً بديلاً لنقل هذه الارتباطات قبل الحذف.</p><label className="block text-sm font-bold">التصنيف البديل<select name="replacement_id" value={replacement} onChange={event => { setReplacement(event.target.value); setError(''); }} required aria-invalid={Boolean(error)} aria-describedby={error ? 'category-delete-error' : undefined} className="mt-2 block min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2"><option value="">اختر التصنيف البديل</option>{options.map(item => <option key={item.id} value={item.id}>{categoryPath(categories, item.id)}</option>)}</select></label>{!options.length && <p className="text-sm text-red-700">لا يوجد تصنيف بديل صالح. انقل أو احذف الارتباطات أولاً.</p>}</>}
-    {error && <p id="category-delete-error" role="alert" className="text-sm leading-7 text-red-700">{error}</p>}
-    <div className="flex flex-wrap gap-3"><button type="submit" disabled={requiresTransfer && !replacement} className="flex min-h-11 items-center gap-2 rounded-xl bg-red-600 px-5 py-2 text-sm font-bold text-white hover:bg-red-700 disabled:opacity-40"><Trash2 size={18} aria-hidden="true" />تأكيد الحذف</button><button type="button" onClick={onCancel} className="min-h-11 rounded-xl border border-slate-200 px-5 py-2 text-sm font-bold hover:bg-slate-50">إلغاء</button></div>
+    <p className="text-sm leading-7 text-slate-500">{linked ? 'لا يمكن حذف تصنيف مرتبط بمنتجات أو تصنيفات فرعية. يمكنك تعطيله من نموذج التعديل.' : 'يمكن حذف هذا التصنيف لأنه غير مرتبط بمنتجات أو تصنيفات فرعية.'}</p>
+    {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+    <div className="flex flex-wrap gap-3"><button type="submit" disabled={linked || saving} className="flex min-h-11 items-center gap-2 rounded-xl bg-red-600 px-5 py-2 text-sm font-bold text-white disabled:opacity-40"><Trash2 size={18} />تأكيد الحذف</button><button type="button" onClick={onCancel} className="min-h-11 rounded-xl border border-slate-200 px-5 py-2 text-sm font-bold">إلغاء</button></div>
   </form>;
 }
 
@@ -53,7 +50,7 @@ export function CategoryDetails({ category, categories, products, onEdit, onView
 }
 
 export default function AdminCategories({ preview, user }) {
-  const { categories, products, saveCategory, deleteCategory, uploadImages, discardUnusedUploads } = useAdminCatalog();
+  const { categories, products, saveCategory, deleteCategory, uploadImages, discardUnusedUploads, loading, error } = useAdminCatalog();
   const [filters, setFilters] = useState(initialFilters), [page, setPage] = useState(1), [pageSize, setPageSize] = useState(5);
   const [dialog, setDialog] = useState(null), [notice, setNotice] = useState('');
   const navigate = useNavigate();
@@ -69,23 +66,24 @@ export default function AdminCategories({ preview, user }) {
   const viewProducts = category => navigate('/admin/products', { state: { category: category.id } });
   function changeFilter(name, value) { setFilters(current => ({ ...current, [name]: value })); setPage(1); }
   function filterByStat(id) { setFilters({ search: '', scope: id === 'subcategories' ? 'children' : 'roots', status: ['active', 'inactive'].includes(id) ? id : 'all' }); setPage(1); }
-  function save(draft) {
-    const result = saveCategory(draft, dialog.kind === 'edit' ? selected.id : null);
+  async function save(draft) {
+    const result = await saveCategory(draft, dialog.kind === 'edit' ? selected.id : null);
     setFilters({ search: '', scope: result.category.parent_id ? 'children' : 'roots', status: 'all' }); setPage(1);
     setNotice(`تم حفظ التصنيف «${result.category.name}». يمكنك الآن اختياره في نموذج المنتج.`);
     setDialog(null);
   }
-  function remove(replacementId) {
+  async function remove() {
     const name = selected.name;
-    deleteCategory(selected.id, replacementId);
-    setNotice(`تم حذف التصنيف «${name}» من المعاينة${replacementId ? ' ونقل ارتباطاته إلى التصنيف البديل' : ''}.`);
+    await deleteCategory(selected.id);
+    setNotice(`تم حذف التصنيف «${name}».`);
     setDialog(null);
   }
   const title = dialog?.kind === 'new' ? 'إضافة تصنيف جديد' : dialog?.kind === 'edit' ? 'تعديل التصنيف' : dialog?.kind === 'delete' ? 'تأكيد حذف التصنيف' : 'تفاصيل التصنيف';
   return <AdminLayout preview={preview} user={user} active="categories" newOrderCount={dashboardDemo.statistics.orders}>
     {({ logoutError }) => <>
       <main className="mx-auto max-w-[1500px] space-y-5 p-3 sm:p-5">
-        <AdminDemoNotice preview={preview} subject="الأرقام والتصنيفات" />
+        {loading && <p role="status">جارٍ تحميل التصنيفات...</p>}
+        {error && <p role="alert" className="text-red-700">{error}</p>}
         <section aria-labelledby="categories-title"><h1 id="categories-title" className="flex items-center gap-3 text-xl font-bold leading-9 sm:text-2xl"><LayoutGrid size={28} aria-hidden="true" />إدارة التصنيفات</h1><p className="text-xs font-semibold leading-7 text-slate-500 sm:text-sm">إضافة وتعديل وحذف تصنيفات المنتجات</p></section>
         {logoutError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{logoutError}</p>}
         <p role="status" aria-live="polite" className={notice ? 'rounded-lg bg-green-50 px-3 py-2 text-xs leading-6 text-green-800' : 'sr-only'}>{notice}</p>

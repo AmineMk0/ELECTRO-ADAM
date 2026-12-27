@@ -1,3 +1,5 @@
+import { resolveAdminApiOrigin } from './adminApi';
+
 export class AdminAuthError extends Error {
   constructor(message, fieldErrors = {}) {
     super(message);
@@ -52,9 +54,7 @@ export async function authenticateAdmin({ email, password }, { signal } = {}) {
 
   let base;
   try {
-    const url = new URL(configuredBase);
-    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash || url.pathname !== '/') throw new Error();
-    base = url.origin;
+    base = resolveAdminApiOrigin(configuredBase);
   } catch {
     throw new AdminAuthError('تسجيل الدخول غير متاح حالياً. يرجى المحاولة لاحقاً.');
   }
@@ -65,7 +65,7 @@ export async function authenticateAdmin({ email, password }, { signal } = {}) {
   const token = csrfToken();
   if (!token) throw new AdminAuthError('تعذر بدء جلسة آمنة. يرجى المحاولة مجدداً.');
 
-  const login = await fetch(`${base}/login`, {
+  const login = await fetch(`${base}/api/v1/admin/login`, {
     ...options,
     method: 'POST',
     headers: { ...options.headers, 'Content-Type': 'application/json', 'X-XSRF-TOKEN': token },
@@ -77,8 +77,7 @@ export async function authenticateAdmin({ email, password }, { signal } = {}) {
     if (result?.two_factor === true) throw new AdminAuthError('يتطلب هذا الحساب تحققاً إضافياً. يرجى التواصل مع المسؤول.');
   }
 
-  // This future endpoint must be protected by auth:sanctum AND server-side admin authorization.
-  const session = await fetch(`${base}/api/admin/user`, options);
+  const session = await fetch(`${base}/api/v1/admin/me`, options);
   await checkResponse(session);
   const result = await jsonBody(session);
   const user = result?.user;

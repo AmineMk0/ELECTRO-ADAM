@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Flame, Search, ShoppingCart, UserRound, Menu, X } from 'lucide-react';
 import BrandLogo from '../common/BrandLogo';
+import { useStoreSettings, shippingDescription } from '../../context/StoreSettingsContext';
 
 const navigation = [
   { to: '/', label: 'الصفحة الرئيسية' },
@@ -11,6 +12,7 @@ const navigation = [
 ];
 
 export default function Header({ count, total = 0, onCart }) {
+  const settings = useStoreSettings()?.settings;
   const [menu, setMenu] = useState(false);
   const [search, setSearch] = useState(false);
   const [query, setQuery] = useState('');
@@ -29,7 +31,7 @@ export default function Header({ count, total = 0, onCart }) {
   return (
     <header dir="rtl" className="relative z-20 bg-white text-[#082b65] shadow-[0_8px_22px_-14px_#77c8fc]">
       <div className="flex min-h-7 items-center justify-center gap-2 bg-gradient-to-l from-[#ff9800] to-[#ff8700] px-3 py-1.5 text-center text-[10px] font-bold text-white sm:min-h-8 sm:text-sm">
-        <span>التوصيل بالمجان، و الدفع عند الاستلام</span><Flame className="size-4 shrink-0 fill-[#f23716] text-[#f23716] sm:size-4" aria-hidden="true" />
+        <span>{shippingDescription(settings)}</span><Flame className="size-4 shrink-0 fill-[#f23716] text-[#f23716] sm:size-4" aria-hidden="true" />
       </div>
 
       <div className="relative mx-auto grid h-16 max-w-[1380px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-4 md:h-18 sm:px-8">
@@ -38,7 +40,7 @@ export default function Header({ count, total = 0, onCart }) {
           {menu ? <X size={21} /> : <Menu size={21} />}
         </button>
 
-        <Link to="/" aria-label="إلكترو آدم — الصفحة الرئيسية" className="relative z-10 flex h-18 w-22 translate-y-1 items-center justify-center self-start rounded-b-[50%] bg-white pb-2 md:h-21 md:w-28">
+        <Link to="/" aria-label={`${settings?.name || 'إلكترو آدم'} — الصفحة الرئيسية`} className="relative z-10 flex h-18 w-22 translate-y-1 items-center justify-center self-start rounded-b-[50%] bg-white pb-2 md:h-21 md:w-28">
           <BrandLogo className="h-16 w-16 md:h-18 md:w-18" />
         </Link>
 

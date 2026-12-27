@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Plus, Printer, Search, ShoppingBag, ShoppingCart, Truck, X } from 'lucide-react';
-import AdminLayout, { AdminDemoNotice } from '../components/admin/AdminLayout';
+import AdminLayout from '../components/admin/AdminLayout';
 import { OrdersTable } from '../components/admin/OrdersTable';
 import AdminPagination from '../components/admin/AdminPagination';
-import { createOrdersDemo, orderStatuses } from '../data/admin/ordersDemo';
-import { createManualDemoOrder, filterOrders, formatPhone, money, orderDate, orderStatistics, orderTime, paginateOrders, paginationItems, toTableOrder, updateOrderStatus } from '../utils/adminOrders';
+import { orderStatuses } from '../data/admin/ordersDemo';
+import { filterOrders, formatPhone, money, orderDate, orderStatistics, orderTime, paginateOrders, toTableOrder } from '../utils/adminOrders';
+import { fetchOrders, saveOrderStatus } from '../services/orderApi';
+import { fetchCatalog } from '../services/catalogApi';
+import { saveProductOrder } from '../components/product/productOrder';
 import { printAdminOrder } from '../utils/printAdminOrder';
 
 const initialFilters = { search: '', status: 'all', from: '', to: '' };
@@ -17,27 +20,44 @@ const cards = [
   { id: 'cancelled', label: 'طلبات ملغاة', Icon: X, background: 'bg-[#fff0f2]', color: 'text-red-500', iconBackground: 'bg-red-100' },
 ];
 
-function NewOrderForm({ onAdd, orders }) {
-  const [error, setError] = useState('');
-  function submit(event) {
+function NewOrderForm({ onSaved }) {
+  const [products, setProducts] = useState([]), [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const submissionId = useRef(null), lock = useRef(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchCatalog(false, controller.signal).then(setProducts).catch(error => { if (!controller.signal.aborted) setError(error.message); });
+    return () => controller.abort();
+  }, []);
+  async function submit(event) {
     event.preventDefault();
-    try { onAdd(createManualDemoOrder(Object.fromEntries(new FormData(event.currentTarget)), orders)); }
-    catch (failure) { setError(failure.message); }
+    if (lock.current) return;
+    const values = Object.fromEntries(new FormData(event.currentTarget));
+    const product = products.find(product => product.id === Number(values.product_id));
+    if (!product) return;
+    lock.current = true; setSaving(true); setError('');
+    try {
+      submissionId.current ||= crypto.randomUUID();
+      await saveProductOrder(product, { ...values, quantity: Number(values.quantity) }, submissionId.current);
+      onSaved();
+    } catch (error) { setError(error.message); }
+    finally { lock.current = false; setSaving(false); }
   }
-  return <form onSubmit={submit} className="space-y-4">
-    <p className="text-xs leading-6 text-slate-500">إضافة محلية إلى بيانات المعاينة فقط، دون إرسال طلب فعلي.</p>
-    <div className="grid gap-3 sm:grid-cols-2">{[
-      { name: 'name', label: 'اسم العميل', type: 'text' }, { name: 'phone', label: 'رقم الهاتف', type: 'tel' },
-      { name: 'city', label: 'المدينة', type: 'text' }, { name: 'product', label: 'المنتج', type: 'text' },
-      { name: 'amount', label: 'المبلغ بالدرهم', type: 'number', min: '0.01', step: '0.01' },
-    ].map(({ label, ...field }) => <label key={field.name} className="block text-sm font-bold">{label}<input {...field} required maxLength={field.type === 'number' ? undefined : 100} className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 px-3 py-2 font-normal text-slate-800" /></label>)}</div>
+  return <form onSubmit={submit} onChange={() => { submissionId.current = null; }} className="space-y-4">
+    <fieldset disabled={saving} className="grid gap-3 sm:grid-cols-2">
+      {[['name', 'الاسم الكامل'], ['phone', 'رقم الهاتف'], ['city', 'المدينة'], ['neighborhood', 'الحي']].map(([name, label]) => <label key={name} className="block text-sm font-bold">{label}<input name={name} required maxLength={100} className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 px-3 py-2 font-normal text-slate-800" /></label>)}
+      <label className="block text-sm font-bold">المنتج<select name="product_id" required className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 px-3 py-2">{products.map(product => <option key={product.id} value={product.id}>{product.name}</option>)}</select></label>
+      <label className="block text-sm font-bold">الكمية<input name="quantity" type="number" min="1" max="99" defaultValue="1" required className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 px-3 py-2" /></label>
+    </fieldset>
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-    <button type="submit" className="min-h-11 rounded-xl bg-orange px-5 py-2 text-sm font-bold text-white">إضافة للمعاينة</button>
+    <button type="submit" disabled={saving || !products.length} className="min-h-11 rounded-xl bg-orange px-5 py-2 text-sm font-bold text-white">حفظ الطلب</button>
   </form>;
 }
 
 export default function AdminOrders({ preview, user }) {
-  const [orders, setOrders] = useState(createOrdersDemo);
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [filters, setFilters] = useState(initialFilters);
   const [page, setPage] = useState(1), [pageSize, setPageSize] = useState(5);
   const [dialog, setDialog] = useState(null);
@@ -50,6 +70,14 @@ export default function AdminOrders({ preview, user }) {
   const selected = dialog?.id ? orders.find(order => order.id === dialog.id) : null;
   const invalidDates = Boolean(filters.from && filters.to && filters.from > filters.to);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    const load = () => fetchOrders(controller.signal).then(setOrders)
+      .catch(error => { if (!controller.signal.aborted) setFeedback({ error: true, text: error.message }); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    load(); window.addEventListener('focus', load);
+    return () => { controller.abort(); window.removeEventListener('focus', load); };
+  }, []);
   useEffect(() => {
     const previousTitle = document.title;
     document.title = 'إدارة الطلبات | إلكترو آدم';
@@ -72,23 +100,30 @@ export default function AdminOrders({ preview, user }) {
     catch { setFeedback({ error: true, text: 'تعذر فتح نافذة الطباعة. يرجى المحاولة مجدداً.' }); }
     finally { printLock.current = false; setPrinting(false); }
   }
-  function saveStatus(event) {
+  async function saveStatus(event) {
     event.preventDefault();
+    if (saving) return;
     const status = new FormData(event.currentTarget).get('status');
-    setOrders(current => updateOrderStatus(current, selected.id, status));
-    setFeedback({ text: `تم تحديث حالة الطلب #${selected.id} في المعاينة فقط.` });
-    setDialog(null);
+    setSaving(true); setFeedback(null);
+    try {
+      const result = await saveOrderStatus(selected.id, status);
+      window.dispatchEvent(new Event('stock-updated'));
+      setOrders(current => current.map(order => order.id === result.data.id ? result.data : order));
+      setFeedback({ text: 'تم تحديث حالة الطلب.' });
+      setDialog(null);
+    } catch (error) { setFeedback({ error: true, text: error.message }); }
+    finally { setSaving(false); }
   }
 
-  return <AdminLayout preview={preview} user={user} active="orders" newOrderCount={stats.all}>
+  return <AdminLayout preview={preview} user={user} active="orders" newOrderCount={stats.new}>
     {({ logoutError }) => <>
       <main className="mx-auto max-w-[1500px] space-y-5 p-3 sm:p-5">
-        <AdminDemoNotice preview={preview} />
+        <div role="note" className="rounded-lg bg-[#fff4df] px-3 py-2 text-[11px] leading-6 text-[#875300]">الطلبات المعروضة مسجلة في المتجر.</div>
         <section aria-labelledby="orders-title"><h1 id="orders-title" className="flex items-center gap-3 text-xl font-bold leading-9 sm:text-2xl"><ShoppingCart size={28} aria-hidden="true" />إدارة الطلبات</h1><p className="text-xs font-semibold leading-7 text-slate-500 sm:text-sm">عرض وتتبع جميع طلبات المتجر</p></section>
         {logoutError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{logoutError}</p>}
         {feedback && <p role={feedback.error ? 'alert' : 'status'} className={`rounded-lg px-3 py-2 text-xs leading-6 ${feedback.error ? 'bg-red-50 text-red-700' : 'bg-green-50 text-green-800'}`}>{feedback.text}</p>}
 
-        <section aria-label="إحصائيات الطلبات التجريبية" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+        <section aria-label="إحصائيات الطلبات" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
           {cards.map(({ id, label, Icon, background, color, iconBackground }) => <button type="button" key={id} onClick={() => changeFilter('status', id)} aria-pressed={filters.status === id} className={`flex min-w-0 items-center justify-between gap-2 rounded-2xl border p-3 text-right shadow-[0_3px_12px_#123a7007] transition-shadow hover:shadow-md ${filters.status === id ? 'border-blue-200' : 'border-white/50'} ${background}`}><span className="min-w-0"><span className="block text-[11px] font-bold leading-6">{label}</span><strong className="block text-xl leading-8 sm:text-2xl">{stats[id]}</strong></span><span className={`flex size-10 shrink-0 items-center justify-center rounded-full ${color} ${iconBackground}`}><Icon size={24} aria-hidden="true" /></span></button>)}
         </section>
 
@@ -103,6 +138,7 @@ export default function AdminOrders({ preview, user }) {
           {invalidDates && <p role="alert" className="mb-3 text-xs leading-6 text-red-700">يجب أن يكون تاريخ البداية قبل تاريخ النهاية أو مساوياً له.</p>}
           {Object.keys(initialFilters).some(key => filters[key] !== initialFilters[key]) && <button type="button" onClick={() => { setFilters(initialFilters); setPage(1); }} className="mb-3 min-h-9 text-xs font-semibold text-[#c96500] underline underline-offset-4">إعادة ضبط البحث والفلاتر</button>}
 
+          {loading && <p role="status" className="p-3 text-sm">جارٍ تحميل الطلبات...</p>}
           <OrdersTable detailed orders={pagination.items.map(toTableOrder)} onView={viewOrder} onEditStatus={editStatus} onPrint={printOrder} printing={printing} />
 
           <AdminPagination pagination={pagination} total={orders.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={size => { setPageSize(size); setPage(1); }} />
@@ -110,12 +146,15 @@ export default function AdminOrders({ preview, user }) {
       </main>
 
       <dialog ref={modal} onClose={() => setDialog(null)} onClick={event => { if (event.target === modal.current) modal.current.close(); }} aria-labelledby="order-dialog-heading" className="fixed inset-0 m-auto max-h-[85dvh] w-[calc(100%-24px)] max-w-2xl overflow-y-auto rounded-2xl bg-white p-0 text-brand shadow-xl backdrop:bg-slate-950/45">
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-100 bg-white px-5 py-3"><h2 id="order-dialog-heading" className="text-lg font-bold">{dialog?.kind === 'new' ? 'إضافة طلب تجريبي' : dialog?.kind === 'status' ? 'تعديل حالة الطلب' : 'تفاصيل الطلب'}{selected && <bdi className="mr-2 text-sm">#{selected.id}</bdi>}</h2><button type="button" onClick={() => modal.current.close()} aria-label="إغلاق النافذة" className="flex size-11 items-center justify-center rounded-lg hover:bg-slate-100"><X size={21} /></button></div>
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-100 bg-white px-5 py-3"><h2 id="order-dialog-heading" className="text-lg font-bold">{dialog?.kind === 'status' ? 'تعديل حالة الطلب' : 'تفاصيل الطلب'}{selected && <bdi className="mr-2 text-sm">#{selected.id}</bdi>}</h2><button type="button" onClick={() => modal.current.close()} aria-label="إغلاق النافذة" className="flex size-11 items-center justify-center rounded-lg hover:bg-slate-100"><X size={21} /></button></div>
         <div className="space-y-5 p-5">
-          {dialog?.kind === 'new' && <NewOrderForm orders={orders} onAdd={order => { setOrders(current => [order, ...current]); setFilters(initialFilters); setPage(1); setFeedback({ text: `تمت إضافة الطلب التجريبي #${order.id} محلياً فقط.` }); setDialog(null); }} />}
-          {selected && dialog?.kind === 'status' && <form key={`${selected.id}-${selected.status}`} onSubmit={saveStatus} className="space-y-4"><p className="text-xs leading-6 text-slate-500">يُحدَّث هذا الطلب في بيانات المعاينة فقط.</p><label className="block text-sm font-bold">الحالة<select name="status" defaultValue={selected.status} required className="mt-2 block min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2">{orderStatuses.map(status => <option key={status.id} value={status.id}>{status.label}</option>)}</select></label><button type="submit" className="min-h-11 rounded-xl bg-orange px-5 py-2 text-sm font-bold text-white">حفظ الحالة</button></form>}
+          {dialog?.kind === 'new' && <NewOrderForm onSaved={() => {
+            setDialog(null); setFilters(initialFilters); setPage(1);
+            setFeedback({ text: 'تم تسجيل الطلب بنجاح.' });
+            fetchOrders().then(setOrders).catch(error => setFeedback({ error: true, text: error.message }));
+          }} />}
+          {selected && dialog?.kind === 'status' && <form key={`${selected.id}-${selected.status}`} onSubmit={saveStatus} className="space-y-4"><p className="text-xs leading-6 text-slate-500">يُحفظ التحديث في المتجر.</p><label className="block text-sm font-bold">الحالة<select name="status" defaultValue={selected.status} required className="mt-2 block min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2">{orderStatuses.map(status => <option key={status.id} value={status.id}>{status.label}</option>)}</select></label><button type="submit" disabled={saving} className="min-h-11 rounded-xl bg-orange px-5 py-2 text-sm font-bold text-white">حفظ الحالة</button></form>}
           {selected && dialog?.kind === 'details' && <>
-            <p className="text-xs text-slate-500">طلب تجريبي للمعاينة فقط.</p>
             <dl className="grid grid-cols-2 gap-4 text-sm">{[['العميل', selected.customer.name], ['الهاتف', formatPhone(selected.customer.phone)], ['المدينة', selected.customer.city], ['العنوان', selected.customer.address], ['التاريخ', `${orderDate(selected)} ${orderTime(selected)}`], ['الحالة', orderStatuses.find(status => status.id === selected.status).label], ['المبلغ', money(selected.amount)], ['طريقة الدفع', 'الدفع عند الاستلام']].map(([label, value]) => <div key={label} className="min-w-0"><dt className="mb-1 text-xs text-slate-500">{label}</dt><dd className="break-words font-semibold"><bdi>{value}</bdi></dd></div>)}</dl>
             <div className="overflow-x-auto"><table className="w-full min-w-[340px] text-right text-xs"><thead className="bg-slate-50"><tr>{['المنتج', 'الكمية', 'سعر الوحدة', 'المجموع'].map(label => <th key={label} scope="col" className="p-2">{label}</th>)}</tr></thead><tbody>{selected.items.map(item => <tr key={item.id} className="border-b border-slate-100"><td className="p-2">{item.name}</td><td className="p-2">{item.quantity}</td><td className="p-2"><bdi>{money(item.unit_price)}</bdi></td><td className="p-2"><bdi>{money(item.unit_price * item.quantity)}</bdi></td></tr>)}</tbody></table></div>
             <div className="flex flex-wrap gap-3"><button type="button" onClick={() => editStatus(selected)} className="min-h-11 rounded-xl bg-orange px-4 py-2 text-sm font-bold text-white">تعديل الحالة</button><button type="button" disabled={printing} onClick={() => printOrder(selected)} className="flex min-h-11 items-center gap-2 rounded-xl bg-brand px-4 py-2 text-sm font-bold text-white disabled:opacity-40"><Printer size={18} aria-hidden="true" />طباعة الطلب</button></div>

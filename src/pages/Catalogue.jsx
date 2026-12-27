@@ -1,12 +1,9 @@
 import { Link } from 'react-router-dom';
-import { categories } from '../data/products';
-
-const catalogueCategories = [
-  { id: 'electronics', name: 'electronics', image: '/assets/category-electronics.png' },
-  ...categories,
-];
+import { usePublicCatalog } from '../context/PublicCatalogContext';
+import CategoryImage from '../components/admin/CategoryImage';
 
 export default function Catalogue() {
+  const { categories: catalogueCategories, loading, error } = usePublicCatalog();
   return (
     <section
       aria-labelledby="catalogue-title"
@@ -19,19 +16,18 @@ export default function Catalogue() {
         <p className="mt-0.5 text-sm leading-6 text-[#777777]">ستجد كل ما تبحث عنه</p>
       </div>
 
+      {loading ? <p role="status">جارٍ تحميل التصنيفات...</p> : error ? <p role="alert">{error}</p> : !catalogueCategories.length ? <p>لا توجد تصنيفات متاحة حالياً.</p> : null}
       <div className="mt-7 grid grid-cols-1 justify-items-center gap-4 min-[360px]:grid-cols-2 sm:mt-[32px] lg:grid-cols-4">
         {catalogueCategories.map(category => (
           <Link
             key={category.id}
-            to={`/category/${category.id}`}
+            to={`/category/${encodeURIComponent(category.slug)}`}
             className="group block w-full max-w-[280px] overflow-hidden rounded-[3px] border border-[#eeeeee] bg-white shadow-[0_5px_18px_rgba(0,0,0,0.025)] transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand lg:max-w-none"
           >
             <div className="aspect-[1.2] overflow-hidden bg-white">
-              <img
-                src={category.image}
+              <CategoryImage
+                image={category.image}
                 alt=""
-                width="262"
-                height="262"
                 className="h-full w-full object-contain"
               />
             </div>

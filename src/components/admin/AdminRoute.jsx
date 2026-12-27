@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { LoaderCircle, ShieldCheck } from 'lucide-react';
 import { AdminSessionError, dashboardPreviewEnabled, getAdminSession } from '../../services/adminSession';
 
 export default function AdminRoute({ children }) {
+  const { pathname } = useLocation();
   const preview = dashboardPreviewEnabled();
   const [session, setSession] = useState({ state: 'loading', user: null });
   const [attempt, setAttempt] = useState(0);
@@ -20,7 +21,7 @@ export default function AdminRoute({ children }) {
         setSession({ state: denied ? 'denied' : 'error', user: null });
       });
     return () => controller.abort();
-  }, [preview, attempt]);
+  }, [preview, attempt, pathname]);
 
   if (preview) return children({ preview: true, user: null });
   if (session.state === 'ready') return children({ preview: false, user: session.user });

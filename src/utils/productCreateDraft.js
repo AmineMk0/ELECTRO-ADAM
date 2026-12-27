@@ -15,6 +15,13 @@ export function createProductCreateState(products = [], categoryId = '') {
 }
 export const editorHasContent = editor => Boolean(editor.editingId || Object.values(editor.values).some(value => String(value).trim()));
 
+export function createProductEditState(product) {
+  const state = createProductCreateState();
+  state.draft = { ...state.draft, ...product, category_id: String(product.category_id), promotional_price: product.promotional_price ?? '', images: product.images.map(image => ({ ...image })) };
+  for (const list of Object.keys(productListFields)) state.draft[list] = (product[list] || []).map((row, index) => ({ id: `saved-${list}-${index}`, ...(list === 'specifications' ? row : { text: row }) }));
+  return state;
+}
+
 function commitRow(state, list) {
   const fields = productListFields[list], editor = state.editors[list];
   const values = Object.fromEntries(fields.map(field => [field.name, String(editor.values[field.name] || '').trim()]));

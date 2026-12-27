@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Bell, CalendarDays, ChartNoAxesCombined, Layers, LayoutDashboard, LogOut, Menu, Package, Settings, ShoppingCart, Tags, UserRound, Users, X } from 'lucide-react';
+import { Bell, CalendarDays, ChartNoAxesCombined, Layers, LayoutDashboard, LogOut, Menu, Package, Radar, Settings, ShoppingCart, Tags, UserRound, X } from 'lucide-react';
 import BrandLogo from '../common/BrandLogo';
 import { dashboardDemo } from '../../data/admin/dashboardDemo';
 import { logoutAdmin } from '../../services/adminSession';
@@ -11,8 +11,8 @@ export const adminNavigation = [
   { id: 'products', label: 'المنتجات', Icon: Package },
   { id: 'categories', label: 'التصنيفات', Icon: Tags },
   { id: 'inventory', label: 'المخزون', Icon: Layers },
-  { id: 'customers', label: 'العملاء', Icon: Users },
   { id: 'reports', label: 'التقارير', Icon: ChartNoAxesCombined },
+  { id: 'meta-pixel', label: 'Meta Pixel', Icon: Radar },
   { id: 'settings', label: 'الإعدادات', Icon: Settings },
 ];
 
@@ -56,7 +56,11 @@ export default function AdminLayout({ preview, user, active = 'dashboard', newOr
   mobileSidebar.current?.close();
   if (id === 'orders') { navigate('/admin/orders'); return; }
   if (id === 'products') { navigate('/admin/products'); return; }
+  if (id === 'inventory') { navigate('/admin/stock'); return; }
   if (id === 'categories') { navigate('/admin/categories'); return; }
+  if (id === 'reports') { navigate('/admin/reports'); return; }
+  if (id === 'meta-pixel') { navigate('/admin/meta-pixel'); return; }
+  if (id === 'settings' || id === 'account') { navigate('/admin/settings'); return; }
   if (id === 'dashboard' && location.pathname !== '/admin/dashboard') { navigate('/admin/dashboard'); return; }
   if (onSelect) onSelect(id);
   else navigate('/admin/dashboard', { state: { panel: id } });

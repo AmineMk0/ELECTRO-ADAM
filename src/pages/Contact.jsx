@@ -1,3 +1,4 @@
+import { useStoreSettings } from '../context/StoreSettingsContext';
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ExternalLink, Home, Mail, Phone } from 'lucide-react';
@@ -32,11 +33,13 @@ function TitleAccent({ className }) {
 }
 
 export default function Contact() {
+  const settings=useStoreSettings()?.settings;
+  const liveMethods=methods.map(m=>{if(!settings?.configured)return m;const value=settings[m.id==='email'?'email':m.id==='phone'?'phone':'whatsapp'];return {...m,href:value?(m.id==='email'?'mailto:'+value:m.id==='phone'?'tel:'+value.replace(/[^+0-9]/g,''):'https://wa.me/'+value):null,detail:m.id==='whatsapp'?undefined:value};}).filter(m=>m.href);
   useEffect(() => {
     const previousTitle = document.title;
-    document.title = 'تواصل معنا | إلكترو آدم';
+    document.title = `تواصل معنا | ${settings?.name || 'إلكترو آدم'}`;
     return () => { document.title = previousTitle; };
-  }, []);
+  }, [settings?.name]);
 
   return (
     <div dir="rtl" className="relative isolate overflow-hidden bg-white pb-12 text-right text-brand sm:pb-16">
@@ -61,8 +64,8 @@ export default function Contact() {
         </header>
 
         <div className="grid items-center gap-5 lg:grid-cols-[minmax(0,1fr)_30%] lg:gap-6">
-          <div className="space-y-3">
-            {methods.map(({ id, title, description, action, href, detail, icon: Icon, background, color, external }) => (
+          <div className="space-y-3">{settings?.address && <p className="rounded-2xl bg-blue-50 p-4 text-sm font-semibold">{settings.address}</p>}
+            {liveMethods.map(({ id, title, description, action, href, detail, icon: Icon, background, color, external }) => (
               <section key={id} aria-labelledby={`contact-${id}`} className={`grid grid-cols-[44px_minmax(0,1fr)] items-center gap-x-3 gap-y-4 rounded-3xl p-3 sm:grid-cols-[52px_minmax(0,1fr)_minmax(160px,36%)] sm:gap-4 sm:p-4 ${background}`}>
                 <span className={`flex size-12 shrink-0 items-center justify-center rounded-full text-white shadow-sm sm:size-14 ${color}`}>
                   <Icon className="size-7 sm:size-7" strokeWidth={2} />

@@ -3,8 +3,8 @@ import { nextProductId, ProductValidationError, validateProductDraft } from './a
 
 export const MAX_CREATE_IMAGES = 5;
 
-export function validateFullProductDraft(draft, products, categories = productCategories) {
-  const base = validateProductDraft({ ...draft, description: '' }, products, null, categories);
+export function validateFullProductDraft(draft, products, categories = productCategories, editingId = null) {
+  const base = validateProductDraft({ ...draft, description: '' }, products, editingId, categories);
   const errors = { ...base.errors };
   const brand = String(draft.brand || '').trim();
   if (brand.length > 100) errors.brand = 'الحد الأقصى للعلامة التجارية هو 100 حرف.';
@@ -36,15 +36,20 @@ export function saveFullDemoProduct(products, draft, categories = productCategor
 }
 
 // Future Laravel multipart contract; mock screenshots/assets are not real uploads.
-export function buildProductFormData(product) {
-  if (product.images.some(image => image.kind !== 'upload' || !(image.file instanceof Blob))) throw new ProductValidationError({ images: 'الصور التجريبية مخصصة للمعاينة. اختر ملفات صور فعلية قبل الإرسال إلى الخادم.' });
+export function buildProductFormData(product, editing = false) {
+  if (product.images.some(image => !(editing && image.kind === 'remote') && (image.kind !== 'upload' || !(image.file instanceof Blob)))) throw new ProductValidationError({ images: 'الصور التجريبية مخصصة للمعاينة. اختر ملفات صور فعلية قبل الإرسال إلى الخادم.' });
   const data = new FormData();
+  if (editing) {
+    data.append('_method', 'PUT');
+    data.append('image_manifest', JSON.stringify(product.images.map(image => image.kind === 'remote' ? { id: image.id } : { upload: product.images.filter(i => i.kind === 'upload').indexOf(image) })));
+    for (const key of ['description_points', 'specifications', 'package_contents']) data.append(key, JSON.stringify(product[key]));
+  }
   for (const key of ['name', 'reference', 'brand', 'category_id', 'price', 'stock']) data.append(key, String(product[key]));
   data.append('promotional_price', product.promotional_price == null ? '' : String(product.promotional_price));
   data.append('is_active', product.is_active ? '1' : '0');
-  product.description_points.forEach((text, index) => data.append(`description_points[${index}]`, text));
-  product.specifications.forEach((row, index) => { data.append(`specifications[${index}][name]`, row.name); data.append(`specifications[${index}][value]`, row.value); });
-  product.package_contents.forEach((text, index) => data.append(`package_contents[${index}]`, text));
-  product.images.forEach((image, index) => { data.append(`images[${index}]`, image.file, image.file.name || `product-${index}.png`); data.append(`image_order[${index}]`, String(index)); data.append(`image_is_primary[${index}]`, index === 0 ? '1' : '0'); });
+  if (!editing) product.description_points.forEach((text, index) => data.append(`description_points[${index}]`, text));
+  if (!editing) product.specifications.forEach((row, index) => { data.append(`specifications[${index}][name]`, row.name); data.append(`specifications[${index}][value]`, row.value); });
+  if (!editing) product.package_contents.forEach((text, index) => data.append(`package_contents[${index}]`, text));
+  product.images.filter(image => image.kind === 'upload').forEach((image, index) => { data.append(`images[${index}]`, image.file, image.file.name || `product-${index}.png`); data.append(`image_order[${index}]`, String(index)); data.append(`image_is_primary[${index}]`, index === 0 ? '1' : '0'); });
   return data;
 }

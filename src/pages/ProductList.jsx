@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, Heart, Home, ShoppingCart, Star } from 'lucide-react';
-import { products } from '../data/products';
+import { usePublicCatalog, CatalogStatus } from '../context/PublicCatalogContext';
+import { fetchCategoryProducts } from '../services/catalogApi';
 
 const favoritesKey = 'electro-adam-product-favorites';
 const formatPrice = value => `${value.toLocaleString('en-US')} DH`;
@@ -9,7 +10,7 @@ const formatPrice = value => `${value.toLocaleString('en-US')} DH`;
 function readFavorites() {
   try {
     const saved = JSON.parse(localStorage.getItem(favoritesKey) || '[]');
-    return Array.isArray(saved) ? saved.filter(id => products.some(product => product.id === id)) : [];
+    return Array.isArray(saved) ? saved.filter(id => typeof id === 'string') : [];
   } catch {
     return [];
   }
@@ -29,7 +30,7 @@ export function ListingProductCard({ product, addToCart, favorite, onFavorite })
         <Heart size={20} fill={favorite ? 'currentColor' : 'none'} className={favorite ? 'text-orange' : ''} aria-hidden="true" />
       </button>
 
-      <Link to={`/products/${product.id}`} className="block pt-5 text-[#08265f]">
+      <Link to={`/products/${product.slug}`} className="block pt-5 text-[#08265f]">
         <div className="mx-auto flex aspect-[1.6] w-full items-center justify-center sm:aspect-[2]">
           <img src={product.image} alt={product.name} width="280" height="180" loading="lazy" decoding="async" className="h-full w-full object-contain p-1 transition-transform group-hover:scale-[1.03] motion-reduce:transform-none" />
         </div>
@@ -48,8 +49,8 @@ export function ListingProductCard({ product, addToCart, favorite, onFavorite })
           {reviews.length > 0 && <span className="text-xs text-slate-600">({reviews.length})</span>}
         </div>
         {product.isSample && <p className="mb-2 text-[10px] leading-5 text-slate-500">سعر وخصم توضيحيان</p>}
-        <button type="button" onClick={() => addToCart(product)} className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-[10px] bg-[#0663cd] px-2 py-2 text-[11px] font-bold leading-6 text-white transition-colors hover:bg-brand sm:gap-2 sm:text-sm">
-          <ShoppingCart size={17} className="shrink-0" aria-hidden="true" />أضف إلى السلة
+        <button type="button" disabled={product.stock === 0} onClick={() => addToCart(product)} className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-[10px] bg-[#0663cd] px-2 py-2 text-[11px] font-bold leading-6 text-white transition-colors hover:bg-brand sm:gap-2 sm:text-sm">
+          <ShoppingCart size={17} className="shrink-0" aria-hidden="true" />{product.stock === 0 ? 'نفد المخزون' : 'أضف إلى السلة'}
         </button>
       </div>
     </article>
@@ -57,6 +58,23 @@ export function ListingProductCard({ product, addToCart, favorite, onFavorite })
 }
 
 export default function ProductList({ addToCart }) {
+  const { products, categories } = usePublicCatalog();
+  const { id } = useParams();
+  const categoryPage = Boolean(id && id !== 'offers');
+  const [categoryState, setCategoryState] = useState({ id: null, products: [], loading: true, error: '' });
+  useEffect(() => {
+    if (!categoryPage) return;
+    const controller = new AbortController();
+    setCategoryState({ id, products: [], loading: true, error: '' });
+    fetchCategoryProducts(id, controller.signal)
+      .then(rows => { if (!controller.signal.aborted) setCategoryState({ id, products: rows, loading: false, error: '' }); })
+      .catch(error => { if (!controller.signal.aborted) setCategoryState({ id, products: [], loading: false, error: error.status === 404 ? 'هذا التصنيف غير متاح حالياً.' : error.message }); });
+    return () => controller.abort();
+  }, [id, categoryPage, products]);
+  const [params] = useSearchParams();
+  const query = (params.get('q') || '').trim().toLowerCase();
+  const source = categoryPage ? (categoryState.id === id ? categoryState.products : []) : products;
+  const filtered = source.filter(p => (id !== 'offers' || p.originalPrice > p.price) && (!query || `${p.name} ${p.reference} ${p.brand || ''}`.toLowerCase().includes(query)));
   const [favorites, setFavorites] = useState(readFavorites);
 
   useEffect(() => {
@@ -86,12 +104,12 @@ export default function ProductList({ addToCart }) {
         </nav>
 
         <header className="pb-5 pt-3 text-center sm:pb-6 sm:pt-1">
-          <h1 className="text-3xl font-bold leading-relaxed sm:text-[32px] sm:leading-relaxed">قائمة المنتجات</h1>
+          <h1 className="text-3xl font-bold leading-relaxed sm:text-[32px] sm:leading-relaxed">{categoryPage ? categories.find(category => category.slug === id)?.name || 'منتجات التصنيف' : 'قائمة المنتجات'}</h1>
           <div className="mt-2 flex justify-center gap-2" aria-hidden="true"><span className="h-1.5 w-12 rounded-full bg-orange sm:w-14" /><span className="h-1.5 w-12 rounded-full bg-orange sm:w-14" /></div>
         </header>
 
-        <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-          {products.map(product => <ListingProductCard key={product.id} product={product} addToCart={addToCart} favorite={favorites.includes(product.id)} onFavorite={() => toggleFavorite(product.id)} />)}
+        {categoryPage ? categoryState.loading || categoryState.id !== id ? <p role="status">جارٍ تحميل المنتجات...</p> : categoryState.error ? <p role="alert" className="text-red-600">{categoryState.error}</p> : !filtered.length ? <p>لا توجد منتجات في هذا التصنيف حالياً</p> : null : <CatalogStatus/>}<div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+          {filtered.map(product => <ListingProductCard key={product.id} product={product} addToCart={addToCart} favorite={favorites.includes(product.id)} onFavorite={() => toggleFavorite(product.id)} />)}
         </div>
       </div>
     </div>

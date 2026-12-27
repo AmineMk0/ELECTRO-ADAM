@@ -1,83 +1,80 @@
-# Connexion administrateur
+# Authentification administrateur — état actuel
 
-La page `/admin/login` utilise le logo existant du site et reste indépendante de
-la navigation publique, du footer, du panier et du bouton WhatsApp. Le projet ne
-contient pas de dossier `images/logo` ; le composant `BrandLogo` réutilise
-`public/assets/logo-transparent.png`.
+Le parcours React → Laravel → MariaDB a été validé avec des comptes isolés.
+Les deux migrations d'authentification sont appliquées à `electro_adam` sur 3307.
+Voir [le rapport de finalisation](backend/AUTH_FINALIZATION_REPORT.md) pour les
+tests réels, les migrations et les fichiers de cette intervention.
 
-## Raccordement Laravel à prévoir
+La page React `/admin/login` conserve son design et ses champs. Toutes les routes
+`/admin/*` sauf le Login v?rifient une session serveur. Le mode de pr?visualisation
+ne permet plus de contourner la connexion, m?me en d?veloppement.
 
-Définir `VITE_ADMIN_API_BASE_URL` dans un fichier `.env.local`, puis redémarrer
-Vite (ou reconstruire le site). La valeur attendue est l'origine HTTP(S) du backend,
-sans chemin, paramètres ni identifiants. Exemple local : `http://localhost:8000`.
-Les variables `VITE_*` sont publiques : ne jamais y placer de secret.
+## Contrat actif Laravel Sanctum
 
-Sans cette configuration, le formulaire affiche un message d'indisponibilité
-après validation et n'envoie pas les identifiants. Il n'existe aucun compte de
-démonstration, token inventé ou indicateur de connexion enregistré localement.
+- GET `/sanctum/csrf-cookie` : initialise la session et le cookie XSRF-TOKEN.
+- POST `/api/v1/admin/login` : email et password JSON ; r?le admin obligatoire.
+- GET `/api/v1/admin/me` : identit? publique, auth:sanctum et autorisation Admin.
+- POST `/api/v1/admin/logout` : invalide la session et renouvelle le jeton CSRF.
 
-L'adaptateur `src/services/adminAuth.js` attend le contrat suivant :
+Les anciens chemins `/login`, `/logout` et `/api/admin/user` ne sont pas utilis?s.
+Le transport emploie credentials: include et X-XSRF-TOKEN. Aucun mot de passe,
+jeton de session ou jeton Bearer ne passe dans localStorage. Le cookie de session
+est HttpOnly ; le cookie CSRF est lisible par React, comme pr?vu par Sanctum.
+Les endpoints Admin refusent les jetons Bearer et les requ?tes sans session SPA.
 
-1. `GET /sanctum/csrf-cookie` initialise le cookie `XSRF-TOKEN`.
-2. `POST /login` reçoit `{ "email": "...", "password": "..." }`, avec le cookie
-   de session et l'en-tête `X-XSRF-TOKEN` décodé. Réponse : `204`, ou JSON `2xx`.
-3. `GET /api/admin/user` doit être protégé par `auth:sanctum` **et** une
-   autorisation administrateur côté Laravel. Il doit répondre en JSON :
+R?ponses : 401 pour identit? absente ou identifiants refus?s, 403 pour une session
+non Admin, 419 pour CSRF invalide, 422 pour validation et 429 pour limitation.
+Login : 5 requ?tes/minute par combinaison email + IP et 30/minute par IP.
+Le refus Login est identique pour un compte inconnu, non Admin ou mauvais mot de passe.
 
-   ```json
-   { "user": { "id": 1, "email": "admin@example.com", "is_admin": true } }
-   ```
+## D?veloppement local
 
-Le frontend redirige vers `/admin/dashboard` seulement après ces trois étapes
-réussies et la vérification de cette réponse. La page dashboard est disponible ; le backend Laravel reste à implémenter. Le contrôle côté client ne remplace
-jamais les autorisations côté serveur : toutes les futures routes admin doivent
-être protégées dans Laravel.
+Utiliser le m?me nom d?h?te des deux c?t?s : React http://127.0.0.1:5173
+(ou :5190) et Laravel http://127.0.0.1:8000. Ne pas m?langer localhost et 127.0.0.1.
+D?finir VITE_ADMIN_API_BASE_URL dans `.env.local`, puis red?marrer Vite.
+FRONTEND_URL et SANCTUM_STATEFUL_DOMAINS dans `backend/.env` limitent les origines.
+Apr?s modification des param?tres Laravel, ex?cuter `php artisan config:clear`.
 
-Les réponses HTML (dont le fallback SPA), sessions non confirmées, utilisateurs
-non administrateurs, erreurs `401/403/419/422/429`, pannes réseau et demandes de
-double authentification ne déclenchent aucune redirection. Une double
-authentification demanderait un écran complémentaire.
+## Base et premier compte
 
-Configurer les domaines stateful de Sanctum, les cookies de session, CORS avec
-credentials et les origines explicitement autorisées. Pour une SPA Sanctum, le
-frontend et le backend doivent partager le même domaine racine ; inclure les
-ports pour le développement local et utiliser le même nom d'hôte (`localhost`
-des deux côtés, par exemple). Le cookie CSRF doit être lisible depuis le frontend.
-Utiliser HTTPS en production, un cookie de session HttpOnly et un rate limit
-côté serveur sur `/login`.
+La connexion MariaDB XAMPP sur 3307 est conservée et les migrations users/rôle
+sont appliquées. Les tests couvrent SQLite en mémoire et un parcours HTTP réel
+sur une base MariaDB séparée, avec React connecté aux vraies réponses Laravel.
+Le compte personnel doit être créé par saisie locale masquée avec `admin:create`.
 
-Référence : [documentation officielle Laravel Sanctum](https://laravel.com/framework/docs/12.x/sanctum#spa-authentication).
+Apr?s configuration MySQL et migration des seules tables n?cessaires, ex?cuter
+`php artisan admin:create` depuis `backend`. La commande demande le nom et l?email,
+puis un mot de passe masqu? et sa confirmation. Aucun mot de passe sur la ligne de
+commande ou dans le code : minimum 12 caract?res, majuscules/minuscules, chiffre
+et symbole ; maximum 72 octets UTF-8. Laravel hache le mot de passe.
+La commande est réexécutable : si un Admin existe, elle se termine avec succès
+sans changer ses informations ni son mot de passe. Un verrou MariaDB empêche
+deux initialisations concurrentes. Aucun identifiant par défaut n'est utilisé.
 
+Alternative automatis?e : AdminSeeder utilise uniquement ADMIN_INITIAL_NAME,
+ADMIN_INITIAL_EMAIL et ADMIN_INITIAL_PASSWORD fournis de fa?on s?curis?e par
+l?environnement du processus. Ex?cuter explicitement
+`php artisan db:seed --class=AdminSeeder`. Aucun identifiant par d?faut.
+Retirer les variables sensibles apr?s usage. DatabaseSeeder reste vide.
 
-## Dashboard et prévisualisation locale
+## Futur h?bergement HTTPS
 
-La route /admin/dashboard est isolée du storefront et protégée par AdminRoute.
-Sans prévisualisation, elle vérifie GET /api/admin/user avant de rendre le contenu.
-Une absence de configuration, un refus 401/403/419 ou un compte non administrateur
-renvoie au Login. Les erreurs réseau/serveur et réponses invalides gardent le
-contenu fermé et proposent une nouvelle tentative.
+Utiliser les origines HTTPS exactes, les domaines Sanctum sans sch?ma avec leur port
+si n?cessaire, APP_DEBUG=false et SESSION_SECURE_COOKIE=true. Le Frontend et
+le Backend doivent partager le m?me domaine racine ; SESSION_DOMAIN sera adapt?
+aux sous-domaines retenus. Aucun joker CORS avec credentials. Ne jamais publier
+les secrets dans des variables VITE_*. Aucun serveur de production n?est configur?.
 
-Pour examiner le design sans backend, définir VITE_ADMIN_DASHBOARD_PREVIEW=true
-uniquement dans .env.local. La prévisualisation exige simultanément le mode DEV
-et l'absence de VITE_ADMIN_API_BASE_URL. Elle est toujours désactivée dans un
-build de production, même si le flag est true. Un bandeau visible précise qu'il
-n'existe aucune session réelle. Aucun compte ou token de démonstration n'est créé.
-Le fichier .env.local est ignoré par Git ; .env.example laisse le flag à false.
+## V?rifications
 
-Les chiffres, commandes, produits et notifications fictifs sont regroupés dans
-src/data/admin/dashboardDemo.js, sans lien avec les données publiques. Le bandeau
-reste visible même avec une vraie session puisque les métriques ne sont pas
-encore raccordées à MySQL. Les panneaux de la sidebar et les actions rapides
-utilisent uniquement ces données temporaires. Les ajouts de produits restent en
-mémoire pour la visite en cours et ne modifient jamais le catalogue public.
+Laravel : `php artisan test`. Les tests SQLite en m?moire v?rifient Login, r?les,
+CSRF effectivement actif, CORS, rate limit, cookies, d?connexion et rejeu de session.
+React : `node --test tests/*.test.mjs`. Les tests jsdom v?rifient les routes priv?es,
+le chargement, les erreurs, les redirections, Logout et le storefront public.
+Compilation : `npm.cmd run build -- --outDir backend/storage/app/frontend-check`.
 
-La déconnexion réelle utilise GET /sanctum/csrf-cookie puis POST /logout avec
-X-XSRF-TOKEN et credentials include. Le backend doit invalider la session.
-Une réponse 204, JSON 2xx ou un 401 confirmant l'absence de session renvoie au
-Login ; une erreur maintient la page et affiche une possibilité de réessayer.
-En prévisualisation, le bouton quitte uniquement la vue locale vers le Login.
-La page Login et l'adaptateur authenticateAdmin existants restent inchangés.
-
+Les sections suivantes d?crivent les ?crans Frontend existants et leurs donn?es
+de d?monstration. Aucun Backend Produits, Commandes ou Cat?gories n?est impl?ment?.
 
 ## Gestion des commandes
 

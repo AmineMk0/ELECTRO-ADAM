@@ -2,10 +2,9 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAdminCatalog } from '../context/AdminCatalogContext';
 import { Ban, Check, Layers, Package, Plus, Search, Tags, Trash2, TriangleAlert } from 'lucide-react';
-import AdminLayout, { AdminDemoNotice } from '../components/admin/AdminLayout';
+import AdminLayout from '../components/admin/AdminLayout';
 import AdminModal from '../components/admin/AdminModal';
 import AdminPagination from '../components/admin/AdminPagination';
-import ProductForm from '../components/admin/ProductForm';
 import ProductImage from '../components/admin/ProductImage';
 import ProductsTable from '../components/admin/ProductsTable';
 import { productCategories } from '../data/admin/productsDemo';
@@ -36,7 +35,7 @@ export function ProductDetails({ product, onEdit, categories = productCategories
 }
 
 export default function AdminProducts({ preview, user }) {
-  const { products, categories, categoryOptions, saveProduct: saveCatalogProduct, deleteProduct, uploadImages, discardUnusedUploads } = useAdminCatalog();
+  const { products, categories, categoryOptions, deleteProduct, discardUnusedUploads, loading, error } = useAdminCatalog();
   const location = useLocation(), navigate = useNavigate();
   const [filters, setFilters] = useState(initialFilters);
   const [page, setPage] = useState(1), [pageSize, setPageSize] = useState(5);
@@ -62,14 +61,8 @@ export default function AdminProducts({ preview, user }) {
 
   function changeFilter(name, value) { setFilters(current => ({ ...current, [name]: value })); setPage(1); }
   const viewProduct = product => setDialog({ kind: 'view', id: product.id });
-  const editProduct = product => setDialog({ kind: 'edit', id: product.id });
-  const askDelete = product => setDialog({ kind: 'delete', id: product.id });
-  function saveProduct(draft) {
-    const result = saveCatalogProduct(draft, dialog.kind === 'edit' ? selected.id : null);
-    if (dialog.kind === 'new') { setFilters(initialFilters); setPage(1); }
-    setNotice(`تم ${dialog.kind === 'edit' ? 'تحديث' : 'إضافة'} المنتج ${result.product.reference} في المعاينة فقط.`);
-    setDialog(null);
-  }
+  const editProduct = product => navigate(`/admin/products/${product.id}/edit`);
+  const askDelete = () => setNotice('حذف المنتجات غير متاح حالياً.');
   function confirmDelete() {
     deleteProduct(selected.id);
     setNotice(`تم حذف المنتج ${selected.reference} من بيانات المعاينة فقط.`);
@@ -80,7 +73,7 @@ export default function AdminProducts({ preview, user }) {
   return <AdminLayout preview={preview} user={user} active="products" newOrderCount={dashboardDemo.statistics.orders}>
     {({ logoutError }) => <>
       <main className="mx-auto max-w-[1500px] space-y-5 p-3 sm:p-5">
-        <AdminDemoNotice preview={preview} subject="الأرقام والمنتجات" />
+        {loading && <p role="status">جارٍ تحميل المنتجات...</p>}{error && <p role="alert" className="text-red-600">{error}</p>}{location.state?.updated && <p role="status" className="text-green-700">تم تحديث المنتج بنجاح</p>}{location.state?.created && <p role="status" className="text-green-700">تم حفظ المنتج {location.state.created}</p>}
         <section aria-labelledby="products-title"><h1 id="products-title" className="flex items-center gap-3 text-xl font-bold leading-9 sm:text-2xl"><Package size={28} aria-hidden="true" />إدارة المنتجات</h1><p className="text-xs font-semibold leading-7 text-slate-500 sm:text-sm">إضافة وتعديل وحذف منتجات المتجر</p></section>
         {logoutError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{logoutError}</p>}
         <p role="status" aria-live="polite" className={notice ? 'rounded-lg bg-green-50 px-3 py-2 text-xs leading-6 text-green-800' : 'sr-only'}>{notice}</p>
@@ -92,9 +85,9 @@ export default function AdminProducts({ preview, user }) {
         <section aria-label="قائمة المنتجات" className="min-w-0 rounded-2xl border border-[#e9edf5] bg-white p-3 shadow-[0_3px_12px_#123a7010] sm:p-4">
           <form onSubmit={event => event.preventDefault()} aria-label="البحث وتصفية المنتجات" className="mb-5 grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
             <label className="block min-w-0 sm:col-span-2 xl:col-span-1"><span className="sr-only">البحث باسم المنتج أو مرجعه</span><span className="relative block"><Search size={18} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-500" aria-hidden="true" /><input type="search" value={filters.search} onChange={event => changeFilter('search', event.target.value)} placeholder="البحث عن منتج (الاسم، المرجع...)" className="min-h-11 w-full min-w-0 rounded-xl border border-[#d5dce8] bg-white py-2 pr-9 pl-3 text-xs" /></span></label>
-            <label className="block min-w-0"><span className="sr-only">حالة توفر المنتج</span><select value={filters.status} onChange={event => changeFilter('status', event.target.value)} className="min-h-11 w-full rounded-xl border border-[#d5dce8] bg-white px-3 py-2 text-xs font-semibold"><option value="all">كل الحالات</option>{Object.entries(productStatuses).map(([id, status]) => <option key={id} value={id}>{status.label}</option>)}</select></label>
+            <label className="block min-w-0"><span className="sr-only">حالة توفر المنتج</span><select value={filters.status} onChange={event => changeFilter('status', event.target.value)} className="min-h-11 w-full rounded-xl border border-[#d5dce8] bg-white px-3 py-2 text-xs font-semibold"><option value="all">كل الحالات</option><option value="active">نشط</option><option value="inactive">غير نشط</option>{Object.entries(productStatuses).map(([id, status]) => <option key={id} value={id}>{status.label}</option>)}</select></label>
             <label className="block min-w-0"><span className="sr-only">تصنيف المنتج</span><select value={filters.category} onChange={event => changeFilter('category', event.target.value)} className="min-h-11 w-full rounded-xl border border-[#d5dce8] bg-white px-3 py-2 text-xs font-semibold"><option value="all">كل التصنيفات</option>{categoryOptions.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
-            <button type="button" onClick={() => setDialog({ kind: 'new' })} className="flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-orange px-4 py-2 text-sm font-bold text-white hover:brightness-95"><Plus size={20} aria-hidden="true" />إضافة منتج جديد</button>
+            <button type="button" onClick={() => navigate('/admin/products/add')} className="flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-orange px-4 py-2 text-sm font-bold text-white hover:brightness-95"><Plus size={20} aria-hidden="true" />إضافة منتج جديد</button>
           </form>
           {Object.keys(initialFilters).some(key => filters[key] !== initialFilters[key]) && <button type="button" onClick={() => { setFilters(initialFilters); setPage(1); }} className="mb-3 min-h-9 text-xs font-semibold text-[#c96500] underline underline-offset-4">إعادة ضبط البحث والفلاتر</button>}
           <ProductsTable products={pagination.items} categories={categories} onView={viewProduct} onEdit={editProduct} onDelete={askDelete} />
@@ -103,7 +96,6 @@ export default function AdminProducts({ preview, user }) {
       </main>
 
       <AdminModal open={Boolean(dialog)} onClose={closeDialog} title={<>{title}{selected && <bdi className="mr-2 text-sm text-slate-500">{selected.reference}</bdi>}</>} headingId="product-dialog-heading">
-        {(dialog?.kind === 'new' || (dialog?.kind === 'edit' && selected)) && <ProductForm key={selected?.id ?? 'new'} product={dialog.kind === 'edit' ? selected : null} products={products} categories={categoryOptions} defaultCategoryId={filters.category !== 'all' ? filters.category : ''} onSave={saveProduct} onUpload={uploadImages} />}
         {dialog?.kind === 'view' && selected && <ProductDetails key={selected.id} product={selected} categories={categories} onEdit={editProduct} />}
         {dialog?.kind === 'delete' && selected && <div className="space-y-4"><TriangleAlert size={32} className="text-red-500" aria-hidden="true" /><p className="text-base font-bold leading-8">هل تريد حذف المنتج «{selected.name}»؟</p><p className="text-sm leading-7 text-slate-500">سيُحذف من بيانات المعاينة فقط، ويمكن استعادته بإعادة تحميل الصفحة.</p><div className="flex flex-wrap gap-3"><button type="button" onClick={confirmDelete} className="flex min-h-11 items-center gap-2 rounded-xl bg-red-600 px-5 py-2 text-sm font-bold text-white hover:bg-red-700"><Trash2 size={18} aria-hidden="true" />تأكيد الحذف</button><button type="button" onClick={() => setDialog(null)} className="min-h-11 rounded-xl border border-slate-200 px-5 py-2 text-sm font-bold hover:bg-slate-50">إلغاء</button></div></div>}
       </AdminModal>

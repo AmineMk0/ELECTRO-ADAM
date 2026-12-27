@@ -10,7 +10,7 @@ export const productStatuses = {
   low: { label: 'مخزون منخفض', badge: 'bg-orange/15 text-[#c46300]' },
   unavailable: { label: 'غير متوفر', badge: 'bg-red-100 text-red-700' },
 };
-export function availability(product) { return product.stock === 0 ? 'unavailable' : product.stock <= LOW_STOCK_THRESHOLD ? 'low' : 'available'; }
+export function availability(product) { return product.stock === 0 ? 'unavailable' : product.stock <= (product.low_stock_threshold ?? LOW_STOCK_THRESHOLD) ? 'low' : 'available'; }
 export const currentProductPrice = product => product.promotional_price ?? product.price;
 export function productStatistics(products, categories = productCategories) {
   return { all: products.length, categories: categories.filter(category => !category.parent_id).length, available: products.filter(product => product.stock > 0).length, low: products.filter(product => availability(product) === 'low').length, unavailable: products.filter(product => product.stock === 0).length };
@@ -22,7 +22,7 @@ export function filterProducts(products, { search = '', category = 'all', status
   const query = searchKey(search);
   const included = descendantCategoryIds(categories, category); included.add(category);
   return products.filter(product => (category === 'all' || included.has(product.category_id))
-    && (status === 'all' || (status === 'available' ? product.stock > 0 : availability(product) === status))
+    && (status === 'all' || (status === 'active' ? product.is_active === true : status === 'inactive' ? product.is_active === false : status === 'available' ? product.stock > 0 : availability(product) === status))
     && (!query || searchKey(product.name).includes(query) || searchKey(product.reference).includes(query)));
 }
 
@@ -35,6 +35,7 @@ export function validateImageFiles(files, existingCount = 0) {
 }
 export function validProductImage(image) {
   if (!image || typeof image.id !== 'string') return false;
+  if (image.kind === 'remote') return /^(https?:\/\/|\/)/.test(image.url || '') && /^\d+$/.test(image.id);
   if (image.kind === 'reference') return productImageSamples.some(sample => sample.id === image.reference_id);
   if (image.kind === 'asset') return /^\/assets\/[\w-]+\.(?:png|jpe?g|webp)$/i.test(image.url || '');
   if (image.kind === 'upload') return typeof image.url === 'string' && image.url.startsWith('blob:') && IMAGE_TYPES.includes(image.file?.type) && image.file.size > 0 && image.file.size <= MAX_IMAGE_BYTES;

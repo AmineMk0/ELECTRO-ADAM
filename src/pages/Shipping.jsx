@@ -1,3 +1,4 @@
+import { useStoreSettings, shippingDescription } from '../context/StoreSettingsContext';
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, Home } from 'lucide-react';
@@ -44,7 +45,7 @@ function ShippingArtwork({ viewBox, className, label }) {
   );
 }
 
-export default function Shipping() {
+export default function Shipping() { const settings=useStoreSettings()?.settings;
   useEffect(() => {
     const previousTitle = document.title;
     document.title = 'الشحن والتوصيل | إلكترو آدم';
@@ -81,7 +82,7 @@ export default function Shipping() {
                 <ShippingArtwork viewBox={iconViewBox} className="mt-1 h-10 w-full overflow-hidden sm:h-12" />
                 <div className="min-w-0">
                   <h2 id={`shipping-${id}`} className="text-base font-bold leading-7 sm:text-xl">{title}</h2>
-                  <p className="mt-1 text-sm font-semibold leading-7 text-[#252733]">{text}</p>
+                  <p className="mt-1 text-sm font-semibold leading-7 text-[#252733]">{settings?.configured && id==='delivery-time'?settings.delivery_estimate:settings?.configured && id==='shipping-cost'?shippingDescription(settings).split('،')[0]:settings?.configured && id==='payment' && !settings.cod_enabled?'الدفع عند الاستلام غير متاح مؤقتاً.':text}</p>
                 </div>
               </section>
             ))}
