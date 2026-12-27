@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Home, ShoppingCart } from 'lucide-react';
-import aboutReference from '../../desin/quinous.jpg';
+import aboutReference from '../assets/quinous.jpg';
 
 const values = [
   { title: 'جودة عالية', viewBox: '1215 765 110 100' },

@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { ChevronLeft, ExternalLink, Home, Mail, Phone } from 'lucide-react';
 import WhatsAppIcon from '../components/common/WhatsAppIcon';
 import { contact } from '../data/contact';
-import contactReference from '../../desin/nous.jpg';
+import contactReference from '../assets/nous.jpg';
 
 const methods = [
   {

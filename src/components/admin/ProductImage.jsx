@@ -1,4 +1,4 @@
-import productsReference from '../../../desin/dash3.jpg';
+import productsReference from '../../assets/dash3.jpg';
 import { productImageSamples } from '../../data/admin/productsDemo';
 
 export default function ProductImage({ image, alt, className = '' }) {

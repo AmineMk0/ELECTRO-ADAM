@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ChevronLeft, CreditCard, Home, Landmark, PackageCheck, Truck } from 'lucide-react';
-import paymentReference from '../../desin/pay.jpg';
+import paymentReference from '../assets/pay.jpg';
 
 // Show only the reference's illustrations; all page copy remains selectable text.
 function PaymentIllustration({ bank = false }) {

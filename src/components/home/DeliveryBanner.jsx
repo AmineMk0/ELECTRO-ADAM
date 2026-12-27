@@ -1,4 +1,4 @@
-import accueil3 from '../../../desin/accueil3.jpg';
+import accueil3 from '../../assets/accueil3.jpg';
 
 export default function DeliveryBanner() {
   return (

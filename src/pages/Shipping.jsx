@@ -2,7 +2,7 @@ import { useStoreSettings, shippingDescription } from '../context/StoreSettingsC
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, Home } from 'lucide-react';
-import shippingReference from '../../desin/liv.jpg';
+import shippingReference from '../assets/liv.jpg';
 
 const sections = [
   {

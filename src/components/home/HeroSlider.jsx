@@ -1,8 +1,8 @@
-﻿import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import accueil1 from '../../../desin/accueil1.jpg';
-import accueil2 from '../../../desin/accueil2.jpg';
+import accueil1 from '../../assets/accueil1.jpg';
+import accueil2 from '../../assets/accueil2.jpg';
 
 const slides = [
   { image: accueil1, alt: 'إلكترو آدم، متجرك الإلكتروني للإلكترونيات الحديثة — تسوق الآن', to: '/catalogue' },

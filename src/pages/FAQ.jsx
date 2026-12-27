@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { CircleHelp } from 'lucide-react';
-import faqReference from '../../desin/question.jpg';
+import faqReference from '../assets/question.jpg';
 
 const questions = [
   {

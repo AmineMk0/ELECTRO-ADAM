@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ChevronLeft, Home } from 'lucide-react';
-import returnsReference from '../../desin/ret.jpg';
+import returnsReference from '../assets/ret.jpg';
 
 function PolicyBullet({ children }) {
   return (

@@ -1,4 +1,4 @@
-import reference from '../../../desin/dash4.jpg';
+import reference from '../../assets/dash4.jpg';
 import { categoryImageSamples } from '../../data/admin/categoriesDemo';
 import ProductImage from './ProductImage';
 import { Layers } from 'lucide-react';

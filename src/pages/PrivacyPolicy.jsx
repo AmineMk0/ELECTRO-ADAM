@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, Cookie, Database, Home, RefreshCw, Settings, ShieldCheck } from 'lucide-react';
-import privacyReference from '../../desin/siyasa.jpg';
+import privacyReference from '../assets/siyasa.jpg';
 
 const sections = [
   {
