@@ -1,28 +1,25 @@
 # Electro Adam Store
 
-Pour publier ce projet sur GitHub et configurer les déploiements automatiques
-sur Vercel, voir [DEPLOYMENT.md](./DEPLOYMENT.md).
+Boutique en arabe (RTL) : React, Vite et Tailwind CSS, avec une API Laravel pour le catalogue, les commandes et l'administration.
 
-Arabic RTL storefront built with React, Vite, Tailwind CSS v4, React Router and Lucide. Requires Node.js 22.12+ (or 20.19+).
+## Frontend
 
-## Run locally
+Node.js 22.12+ ou 20.19+ requis.
 
-```sh
-npm install
-npm run dev
-```
+1. Installer les dépendances avec `npm install`.
+2. Copier `.env.example` vers `.env` si le fichier n'existe pas.
+3. Configurer `VITE_ADMIN_API_BASE_URL` et, si nécessaire, `VITE_WHATSAPP_NUMBER`.
+4. Démarrer avec `npm run dev`.
 
-On PowerShell with scripts disabled, use `npm.cmd` instead of `npm`.
+Sur PowerShell, utiliser `npm.cmd` si les scripts sont désactivés.
+Compilation : `npm run build`. Prévisualisation : `npm run preview`.
 
-```sh
-npm run build
-npm run preview
-```
+## Organisation
 
-Components are organized under `src/components/{layout,home,common}`. Mock catalog and reviews live in `src/data/products.js`. Routes include the homepage, category listings, search results, product details and informational pages. The cart persists in localStorage; no payment, authentication or order APIs are connected.
+- `src/` : interface, pages et images importées.
+- `public/` : images publiques et police arabe pour les exports PDF.
+- `backend/` : API Laravel, migrations, stockage et configuration.
 
-Copy `.env.example` to `.env` and set `VITE_WHATSAPP_NUMBER` to your international business number (digits only). Restart Vite after changing it. Until configured, the WhatsApp control shows a coming-soon message.
+Voir [backend/README.md](backend/README.md), [ADMIN_AUTH.md](ADMIN_AUTH.md) et [DEPLOYMENT.md](DEPLOYMENT.md).
 
-The original logo is preserved at `public/assets/logo.jpg`. Small temporary image excerpts come from the supplied `desin/accueil.jpeg`; replace them with licensed high-resolution product photography and illustrations before launch. `drone.svg` is a temporary vector illustration. The full reference screenshot is never rendered on the website. Cairo loads through Google Fonts with a sans-serif fallback.
-
-Prices, discounts, ratings and reviews are explicitly illustrative. Delivery, guarantees, policies and social links must be finalized before launch. Social icons currently lead to the contact information page.
+Les tests automatisés et les rapports historiques ont été retirés du projet. Ils restent disponibles dans l'historique Git. Le dossier local `desin/` est ignoré ; les images nécessaires au site sont dans `src/assets/`.

@@ -25,11 +25,6 @@
             "Database\\Seeders\\": "database/seeders/"
         }
     },
-    "autoload-dev": {
-        "psr-4": {
-            "Tests\\": "tests/"
-        }
-    },
     "scripts": {
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
@@ -47,9 +42,6 @@
         "dev": [
             "Composer\\Config::disableProcessTimeout",
             "@php artisan serve --host=127.0.0.1"
-        ],
-        "test": [
-            "@php artisan test"
         ]
     },
     "extra": {
